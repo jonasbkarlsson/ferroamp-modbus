@@ -1,4 +1,5 @@
 """Ferroamp Modbus integration."""
+
 from __future__ import annotations
 
 import logging
@@ -18,6 +19,7 @@ PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
     Platform.NUMBER,
     Platform.SWITCH,
+    Platform.SELECT,
 ]
 
 

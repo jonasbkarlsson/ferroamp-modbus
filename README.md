@@ -7,9 +7,9 @@
 A Home Assistant custom integration for the **Ferroamp Energy Hub** using Modbus TCP. Provides real-time monitoring of solar production, battery state, grid power, and control of battery mode and grid import/export limits.
 
 > **Prerequisite:** Modbus TCP must be enabled on your Ferroamp Energy Hub. If it is not, contact [Ferroamp support](https://support.ferroamp.com/sv-SE/support/tickets/new) to have it activated.
-> 
+>
 > **Prerequisite:** The system's Operation Settings in portal.ferroamp.com must be set to "PEAK SHAVING".
-> 
+>
 > **Security note:** Modbus TCP communicates without authentication, so do not expose the Ferroamp Energy Hub directly to the Internet without a proper firewall in place.
 
 > **Disclaimer:** This integration can affect your energy system and network. Only use it if you understand what you are doing; if you are unsure, do not continue and do not hold the author responsible for unintended consequences.
@@ -22,6 +22,7 @@ A Home Assistant custom integration for the **Ferroamp Energy Hub** using Modbus
 - **Binary sensors** — import/export limit active states
 - **Switches** — enable/disable the grid import and export limits with a single toggle
 - **Number controls** — set grid import and export thresholds (W)
+- **Mode select** — pick one of six Energy Hub operating modes; the integration sets both thresholds for you
 - **Two poll intervals** — fast (5 s) for control registers, standard (30 s) for all others
 - **Config flow** — set up entirely from the Home Assistant UI, no YAML required
 
@@ -104,6 +105,45 @@ A Home Assistant custom integration for the **Ferroamp Energy Hub** using Modbus
 | Export Threshold | W | Configurable to match house fuse | Set the grid export power limit |
 
 > **Import/Export Guardrail:** The **Import value must always be equal to or greater than the Export value**. This constraint is enforced in the configuration UI — if you enter an Import value lower than the Export value, the form will show an error and prevent saving. Ensure both thresholds are set consistently when using automations.
+
+### Mode Select
+
+A single **Energy Hub Mode** select exposes the below six modes, where `MAX` is the **Maximum grid limit** configured for the integration (default `12000 W`) and `MIN` is the absolute value of the **Minimum grid limit** (default `12000 W`). `MAX` is used for positive (import) factors and `MIN` for negative (export) factors:
+
+| Mode | Import threshold | Export threshold | Behaviour |
+|------|------------------|------------------|-----------|
+| Self-Consumption | `0` | `0` | Strictly aim for 0 W grid exchange; solar charges the battery, the battery covers house load |
+| Force Charge | `MAX` | `MAX` | Charge the battery from the grid at MAX power (e.g. cheap hours) |
+| Force Discharge | `-MIN` | `-MIN` | Discharge/dump the battery to the grid at MIN power (e.g. peak hours) |
+| Standby / Full Freeze | `MAX` | `-MIN` | Wide deadband — battery idle unless house load exceeds `MAX` (fuse protection) |
+| Charge From Solar Only | `MAX` | `0` | Export forbidden — excess solar is forced into the battery (solar throttled when full) |
+| House On Battery, Export Solar | `0` | `-MIN` | Import forbidden — battery covers house load; excess solar is exported instead of charging |
+
+Selecting a mode writes **both** thresholds. Because the device enforces
+`import_threshold >= export_threshold` and evaluates each write separately, the
+integration writes them in dependency-safe order and waits ~6 seconds between the
+two writes:
+
+- when increasing the import threshold → import is written first, then export
+- when decreasing the import threshold → export is written first, then import
+
+> The select's current option is **derived** from the live Import/Export Threshold
+> System Value registers. If the thresholds do not match any of the six modes (for
+> example after setting a custom threshold with the number controls), the select
+> shows *unknown* until a mode is selected.
+
+The select is named **Mode** under the Ferroamp Energy Hub device
+(`select.ferroamp_energy_hub_mode`). When calling `select.select_option` from an
+automation, use the option keys:
+
+```yaml
+action: select.select_option
+target:
+  entity_id: select.ferroamp_energy_hub_mode
+data:
+  option: force_charge  # self_consumption | force_charge | force_discharge |
+                        # standby | charge_from_solar | house_on_battery_export_solar
+```
 
 ### Example Use Cases
 

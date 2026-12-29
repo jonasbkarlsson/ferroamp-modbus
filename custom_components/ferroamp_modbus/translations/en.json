@@ -38,5 +38,20 @@
       "invalid_limits": "Minimum grid limit must be less than or equal to maximum grid limit.",
       "unknown": "Unexpected error. Check the Home Assistant logs for details."
     }
+  },
+  "entity": {
+    "select": {
+      "energy_hub_mode": {
+        "name": "Mode",
+        "state": {
+          "self_consumption": "Self-Consumption",
+          "force_charge": "Force Charge",
+          "force_discharge": "Force Discharge",
+          "standby": "Standby / Full Freeze",
+          "charge_from_solar": "Charge From Solar Only",
+          "house_on_battery_export_solar": "House On Battery, Export Solar"
+        }
+      }
+    }
   }
 }

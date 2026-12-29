@@ -1,4 +1,5 @@
 """Constants for the Ferroamp Modbus integration."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -36,7 +37,7 @@ class SensorDefinition:
     name: str
     address: int
     input_type: str  # REG_INPUT or REG_HOLDING
-    data_type: str   # DTYPE_*
+    data_type: str  # DTYPE_*
     unit: str | None = None
     device_class: str | None = None
     state_class: str | None = None
@@ -63,9 +64,9 @@ class SwitchDefinition:
 
     key: str
     name: str
-    write_address: int   # holding register: 1 = on, 0 = off
-    apply_address: int   # holding register to pulse after writing
-    status_key: str      # key in coordinator.data (from binary sensor) for current state
+    write_address: int  # holding register: 1 = on, 0 = off
+    apply_address: int  # holding register to pulse after writing
+    status_key: str  # key in coordinator.data (from binary sensor) for current state
     icon: str | None = None
 
 
@@ -85,6 +86,79 @@ class NumberDefinition:
     scan_interval: int = FAST_SCAN_INTERVAL
     icon: str | None = None
     as_int: bool = False
+
+
+@dataclass
+class ModeDefinition:
+    """Describes an Energy Hub operating mode.
+
+    Thresholds are expressed as multipliers: ``0`` means *disabled / unlimited*
+    for that direction, ``+1`` means the configured maximum grid power (``MAX``)
+    and ``-1`` means minus the configured minimum grid power (``MIN``).  This
+    keeps every mode in the single canonical shape required by the device
+    guardrail (``import_threshold >= export_threshold``).
+    """
+
+    key: str
+    name: str
+    import_factor: float
+    export_factor: float
+
+
+# ---------------------------------------------------------------------------
+# Energy Hub mode definitions
+# ---------------------------------------------------------------------------
+
+# Import / export threshold registers (holding, float32 word-swapped)
+IMPORT_THRESHOLD_ADDRESS = 8002
+IMPORT_THRESHOLD_APPLY_ADDRESS = 8006
+EXPORT_THRESHOLD_ADDRESS = 8012
+EXPORT_THRESHOLD_APPLY_ADDRESS = 8016
+
+# The device enforces (import_threshold >= export_threshold) after each write
+# and evaluates them one at a time, so the two thresholds must be written in
+# dependency-safe order with a delay between them.
+THRESHOLD_APPLY_DELAY = 6.0  # seconds
+THRESHOLD_TOLERANCE = 1.0  # watts, when matching live thresholds to a mode
+
+MODE_DEFINITIONS: list[ModeDefinition] = [
+    ModeDefinition(
+        key="self_consumption",
+        name="Self-Consumption",
+        import_factor=0,
+        export_factor=0,
+    ),
+    ModeDefinition(
+        key="force_charge",
+        name="Force Charge",
+        import_factor=1,
+        export_factor=1,
+    ),
+    ModeDefinition(
+        key="force_discharge",
+        name="Force Discharge",
+        import_factor=-1,
+        export_factor=-1,
+    ),
+    ModeDefinition(
+        key="standby",
+        name="Standby / Full Freeze",
+        import_factor=1,
+        export_factor=-1,
+    ),
+    ModeDefinition(
+        key="charge_from_solar",
+        name="Charge From Solar Only",
+        import_factor=1,
+        export_factor=0,
+    ),
+    ModeDefinition(
+        key="house_on_battery_export_solar",
+        name="House On Battery, Export Solar",
+        import_factor=0,
+        export_factor=-1,
+    ),
+]
 
 
 # ---------------------------------------------------------------------------
@@ -109,7 +183,6 @@ SENSOR_DEFINITIONS: list[SensorDefinition] = [
         data_type=DTYPE_UINT16,
         state_class=SensorStateClass.MEASUREMENT,
     ),
-
     # --- Inverter ---
     SensorDefinition(
         key="inverter_status",
@@ -299,7 +372,6 @@ SENSOR_DEFINITIONS: list[SensorDefinition] = [
         device_class=SensorDeviceClass.CURRENT,
         state_class=SensorStateClass.MEASUREMENT,
     ),
-
     # --- Grid / Facility ---
     SensorDefinition(
         key="energy_exported_to_grid",
@@ -443,7 +515,6 @@ SENSOR_DEFINITIONS: list[SensorDefinition] = [
         device_class=SensorDeviceClass.CURRENT,
         state_class=SensorStateClass.MEASUREMENT,
     ),
-
     # --- PV / Solar ---
     SensorDefinition(
         key="num_idle_ssos",
@@ -492,7 +563,6 @@ SENSOR_DEFINITIONS: list[SensorDefinition] = [
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
     ),
-
     # --- Battery Control (Holding Registers) ---
     SensorDefinition(
         key="battery_mode",
@@ -513,7 +583,6 @@ SENSOR_DEFINITIONS: list[SensorDefinition] = [
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
     ),
-
     # --- Battery Data (Input Registers) ---
     SensorDefinition(
         key="num_idle_batteries",
@@ -621,7 +690,6 @@ SENSOR_DEFINITIONS: list[SensorDefinition] = [
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
     ),
-
     # --- Facility Load (spec section 6.4) ---
     SensorDefinition(
         key="load_production_energy",
@@ -723,7 +791,6 @@ SENSOR_DEFINITIONS: list[SensorDefinition] = [
         device_class=SensorDeviceClass.CURRENT,
         state_class=SensorStateClass.MEASUREMENT,
     ),
-
     # --- DC Link (undocumented, verified against cloud API) ---
     SensorDefinition(
         key="dc_link_voltage",
@@ -758,7 +825,6 @@ SENSOR_DEFINITIONS: list[SensorDefinition] = [
         state_class=SensorStateClass.MEASUREMENT,
         icon="mdi:flash-triangle-outline",
     ),
-
     # --- Grid Limits (fast poll, 5s) ---
     SensorDefinition(
         key="import_threshold_system_value",
@@ -815,8 +881,8 @@ NUMBER_DEFINITIONS: list[NumberDefinition] = [
     NumberDefinition(
         key="import_threshold",
         name="Import Threshold",
-        write_address=8002,  # write float32 word-swapped; read-back via import_threshold_system_value
-        apply_address=8006,  # write [1] to apply
+        write_address=IMPORT_THRESHOLD_ADDRESS,  # read-back via import_threshold_system_value
+        apply_address=IMPORT_THRESHOLD_APPLY_ADDRESS,
         unit="W",
         device_class=SensorDeviceClass.POWER,
         min_value=-12000.0,
@@ -829,8 +895,8 @@ NUMBER_DEFINITIONS: list[NumberDefinition] = [
     NumberDefinition(
         key="export_threshold",
         name="Export Threshold",
-        write_address=8012,  # write float32 word-swapped; read-back via export_threshold_system_value
-        apply_address=8016,  # write [1] to apply
+        write_address=EXPORT_THRESHOLD_ADDRESS,  # read-back via export_threshold_system_value
+        apply_address=EXPORT_THRESHOLD_APPLY_ADDRESS,
         unit="W",
         device_class=SensorDeviceClass.POWER,
         min_value=-12000.0,
@@ -864,4 +930,3 @@ SWITCH_DEFINITIONS: list[SwitchDefinition] = [
         icon="mdi:transmission-tower-export",
     ),
 ]
-
