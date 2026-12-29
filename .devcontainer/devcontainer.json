@@ -1,0 +1,42 @@
+// See https://containers.dev/implementors/json_reference/ for format details.
+// Depending on setup, "remoteUser": "vscode", might be preferred to add.
+{
+	"name": "EV Smart Charging",
+	"image": "mcr.microsoft.com/devcontainers/python:3.14",
+	"features": {
+		"ghcr.io/devcontainers/features/github-cli:1": {}
+	},
+	"postCreateCommand": "scripts/setup",
+	"forwardPorts": [
+		8123
+	],
+	"customizations": {
+		"vscode": {
+			"extensions": [
+				"ms-python.python",
+				"github.vscode-pull-request-github",
+				"github.vscode-github-actions",
+				"ryanluker.vscode-coverage-gutters",
+				"ms-python.vscode-pylance",
+				"donjayamanne.githistory",
+				"ms-python.pylint",
+				"ms-python.black-formatter",
+				"anthropic.claude-code",
+				"opperai.opper-vscode"
+			],
+			"settings": {
+				"files.eol": "\n",
+				"editor.tabSize": 4,
+				"python.defaultInterpreterPath": "/usr/local/bin/python",
+				"python.analysis.autoSearchPaths": false,
+				"editor.defaultFormatter": "ms-python.black-formatter",
+				"black-formatter.importStrategy": "fromEnvironment",
+				"editor.formatOnPaste": false,
+				"editor.formatOnSave": true,
+				"editor.formatOnType": true,
+				"files.trimTrailingWhitespace": true
+			}
+		}
+	},
+	"remoteUser": "vscode"
+}

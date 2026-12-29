@@ -1,0 +1,23 @@
+{
+    "python.defaultInterpreterPath": "/usr/local/bin/python",
+    "files.associations": {
+        "*.yaml": "home-assistant"
+    },
+    "python.testing.cwd": "${workspaceFolder}/tests",
+    "python.testing.pytestArgs": [
+        "--cov-report=html:cov_html",
+        "--cov=custom_components.ferroamp_modbus"
+    ],
+    "python.testing.unittestEnabled": false,
+    "python.testing.pytestEnabled": true,
+    "python.analysis.extraPaths": [
+        "/home/vscode/.local/lib/python3.14/site-packages/homeassistant"
+    ],
+    "editor.formatOnSave": true,
+    "editor.defaultFormatter": "ms-python.black-formatter",
+    "[python]": {
+      "editor.defaultFormatter": "ms-python.black-formatter"
+    },
+    "python-envs.defaultEnvManager": "ms-python.python:system",
+    "opper.showCostInStatusBar": true
+}
