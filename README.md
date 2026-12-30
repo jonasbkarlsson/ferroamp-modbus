@@ -108,7 +108,7 @@ A Home Assistant custom integration for the **Ferroamp Energy Hub** using Modbus
 
 ### Mode Select
 
-A single **Energy Hub Mode** select exposes the below six modes, where `MAX` is the **Maximum grid limit** configured for the integration (default `12000 W`) and `MIN` is the absolute value of the **Minimum grid limit** (default `12000 W`). `MAX` is used for positive (import) factors and `MIN` for negative (export) factors:
+The **Energy Hub Mode** select exposes the below six modes, where `MAX` is the **Maximum grid limit** configured for the integration (default `12000 W`) and `MIN` is the absolute value of the **Minimum grid limit** (default `12000 W`):
 
 | Mode | Import threshold | Export threshold | Behaviour |
 |------|------------------|------------------|-----------|
@@ -119,13 +119,7 @@ A single **Energy Hub Mode** select exposes the below six modes, where `MAX` is 
 | Charge From Solar Only | `MAX` | `0` | Export forbidden — excess solar is forced into the battery (solar throttled when full) |
 | House On Battery, Export Solar | `0` | `-MIN` | Import forbidden — battery covers house load; excess solar is exported instead of charging |
 
-Selecting a mode writes **both** thresholds. Because the device enforces
-`import_threshold >= export_threshold` and evaluates each write separately, the
-integration writes them in dependency-safe order and waits ~6 seconds between the
-two writes:
-
-- when increasing the import threshold → import is written first, then export
-- when decreasing the import threshold → export is written first, then import
+Selecting a mode updates **both** the Import Threshold and the Export Threshold.
 
 > The select's current option is **derived** from the live Import/Export Threshold
 > System Value registers. If the thresholds do not match any of the six modes (for
