@@ -8,10 +8,16 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PORT, Platform
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_MAX_VALUE, DEFAULT_MAX_VALUE, DOMAIN
+from .const import (
+    CONF_MAX_VALUE,
+    CONF_MIN_VALUE,
+    DEFAULT_MAX_VALUE,
+    DEFAULT_MIN_VALUE,
+    DOMAIN,
+)
 from .coordinator import FerroampModbusCoordinator, FerroampModbusFastCoordinator
 from .hub import FerroampModbusHub
-from .peak_shaving import PeakShavingTargetState
+from .shared_state import SharedValueState
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -41,16 +47,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await fast_coordinator.async_config_entry_first_refresh()
 
     # Default the peak shaving target to the configured maximum grid limit,
-    # i.e. no additional restriction until the user lowers it.
-    peak_shaving = PeakShavingTargetState(
-        abs(float(config.get(CONF_MAX_VALUE, DEFAULT_MAX_VALUE)))
-    )
+    # i.e. no additional restriction until the user lowers it. The grid power
+    # setpoint defaults to 0 W, clamped into the configured grid limits.
+    max_power = abs(float(config.get(CONF_MAX_VALUE, DEFAULT_MAX_VALUE)))
+    min_power = abs(float(config.get(CONF_MIN_VALUE, DEFAULT_MIN_VALUE)))
+    peak_shaving = SharedValueState(max_power)
+    grid_setpoint = SharedValueState(max(-min_power, min(max_power, 0.0)))
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = {
         "hub": hub,
         "standard": coordinator,
         "fast": fast_coordinator,
         "peak_shaving": peak_shaving,
+        "grid_power_setpoint": grid_setpoint,
     }
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

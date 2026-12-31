@@ -18,14 +18,16 @@ from .const import (
     CONF_MAX_VALUE,
     CONF_MIN_VALUE,
     DEFAULT_MAX_VALUE,
+    DEFAULT_MIN_VALUE,
     DOMAIN,
+    GRID_POWER_SETPOINT_KEY,
     NUMBER_DEFINITIONS,
     PEAK_SHAVING_TARGET_KEY,
     NumberDefinition,
 )
 from .coordinator import FerroampModbusFastCoordinator
 from .entity import FerroampModbusEntity
-from .peak_shaving import PeakShavingTargetState
+from .shared_state import SharedValueState
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -37,7 +39,8 @@ async def async_setup_entry(
 ) -> None:
     data = hass.data[DOMAIN][entry.entry_id]
     fast_coordinator: FerroampModbusFastCoordinator = data["fast"]
-    peak_shaving: PeakShavingTargetState = data["peak_shaving"]
+    peak_shaving: SharedValueState = data["peak_shaving"]
+    grid_setpoint: SharedValueState = data["grid_power_setpoint"]
     config = {**entry.data, **entry.options}
 
     entities: list[NumberEntity] = [
@@ -47,6 +50,11 @@ async def async_setup_entry(
     entities.append(
         FerroampModbusPeakShavingTarget(
             fast_coordinator, entry.entry_id, peak_shaving, config
+        )
+    )
+    entities.append(
+        FerroampModbusGridPowerSetpoint(
+            fast_coordinator, entry.entry_id, grid_setpoint, config
         )
     )
     async_add_entities(entities)
@@ -208,14 +216,14 @@ class FerroampModbusPeakShavingTarget(FerroampModbusRestoredNumber):
 
     Range is ``0 .. abs(CONF_MAX_VALUE)`` and the default is the configured
     maximum grid limit (i.e. no extra restriction until the user lowers it).
-    The value is shared with the Mode select via ``PeakShavingTargetState``.
+    The value is shared with the Mode select via ``SharedValueState``.
     """
 
     def __init__(
         self,
         coordinator: FerroampModbusFastCoordinator,
         entry_id: str,
-        peak_shaving: PeakShavingTargetState,
+        peak_shaving: SharedValueState,
         config: dict[str, float | str | int],
     ) -> None:
         super().__init__(
@@ -238,3 +246,42 @@ class FerroampModbusPeakShavingTarget(FerroampModbusRestoredNumber):
     def _handle_value_changed(self, value: float, *, restored: bool) -> None:
         """Publish the value; restored values must not write Modbus."""
         self._peak_shaving.set_value(value, user_initiated=not restored)
+
+
+class FerroampModbusGridPowerSetpoint(FerroampModbusRestoredNumber):
+    """Signed grid power setpoint used by the Grid Power Setpoint mode.
+
+    Range is ``-abs(CONF_MIN_VALUE) .. abs(CONF_MAX_VALUE)`` with a default of
+    ``0 W``.  The value is shared with the Mode select via ``SharedValueState``
+    and is restored across restarts.
+    """
+
+    def __init__(
+        self,
+        coordinator: FerroampModbusFastCoordinator,
+        entry_id: str,
+        grid_setpoint: SharedValueState,
+        config: dict[str, float | str | int],
+    ) -> None:
+        super().__init__(
+            coordinator, entry_id, GRID_POWER_SETPOINT_KEY, "Grid Power Setpoint"
+        )
+        self._grid_setpoint = grid_setpoint
+        self._attr_icon = "mdi:tune-vertical"
+        self._attr_native_unit_of_measurement = "W"
+        self._attr_device_class = NumberDeviceClass.POWER
+        self._attr_native_min_value = -abs(
+            float(config.get(CONF_MIN_VALUE, DEFAULT_MIN_VALUE))
+        )
+        self._attr_native_max_value = abs(
+            float(config.get(CONF_MAX_VALUE, DEFAULT_MAX_VALUE))
+        )
+        self._attr_native_step = 1.0
+
+    def _default_native_value(self) -> float:
+        """Default to 0 W grid exchange."""
+        return 0.0
+
+    def _handle_value_changed(self, value: float, *, restored: bool) -> None:
+        """Publish the setpoint; restored values must not write Modbus."""
+        self._grid_setpoint.set_value(value, user_initiated=not restored)

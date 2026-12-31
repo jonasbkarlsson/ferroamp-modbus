@@ -45,11 +45,12 @@
         "name": "Mode",
         "state": {
           "self_consumption": "Self-Consumption",
-          "force_charge": "Force Charge",
-          "force_discharge": "Force Discharge",
-          "standby": "Standby / Full Freeze",
-          "charge_from_solar": "Charge From Solar Only",
-          "house_on_battery_export_solar": "House On Battery, Export Solar"
+          "force_charge": "Force Battery Charge",
+          "force_discharge": "Force Battery Discharge",
+          "standby": "Battery Standby / Full Freeze",
+          "charge_from_solar": "Charge Battery From Solar Only",
+          "house_on_battery_export_solar": "House On Battery, Export Solar",
+          "grid_power_setpoint": "Grid Power Setpoint"
         }
       }
     }

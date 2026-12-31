@@ -31,10 +31,11 @@ from .const import (
     THRESHOLD_APPLY_DELAY,
     THRESHOLD_TOLERANCE,
     ModeDefinition,
+    ThresholdRef,
 )
 from .coordinator import FerroampModbusFastCoordinator
 from .entity import FerroampModbusEntity
-from .peak_shaving import PeakShavingTargetState
+from .shared_state import SharedValueState
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -51,13 +52,18 @@ async def async_setup_entry(
 ) -> None:
     data = hass.data[DOMAIN][entry.entry_id]
     fast_coordinator: FerroampModbusFastCoordinator = data["fast"]
-    peak_shaving: PeakShavingTargetState = data["peak_shaving"]
+    peak_shaving: SharedValueState = data["peak_shaving"]
+    grid_setpoint: SharedValueState = data["grid_power_setpoint"]
     config = {**entry.data, **entry.options}
 
     async_add_entities(
         [
             FerroampModbusModeSelect(
-                fast_coordinator, entry.entry_id, config, peak_shaving
+                fast_coordinator,
+                entry.entry_id,
+                config,
+                peak_shaving,
+                grid_setpoint,
             )
         ]
     )
@@ -82,7 +88,8 @@ class FerroampModbusModeSelect(FerroampModbusEntity, SelectEntity):
         coordinator: FerroampModbusFastCoordinator,
         entry_id: str,
         config: dict[str, float | str | int],
-        peak_shaving: PeakShavingTargetState,
+        peak_shaving: SharedValueState,
+        grid_setpoint: SharedValueState,
     ) -> None:
         super().__init__(coordinator, entry_id, "energy_hub_mode", "Mode")
         self._modes: dict[str, ModeDefinition] = {
@@ -94,6 +101,7 @@ class FerroampModbusModeSelect(FerroampModbusEntity, SelectEntity):
         self._min_power = abs(float(config.get(CONF_MIN_VALUE, DEFAULT_MIN_VALUE)))
         # Positive threshold magnitudes are capped by the peak shaving target.
         self._peak_shaving = peak_shaving
+        self._grid_setpoint = grid_setpoint
         self._active_option: str | None = None
         self._apply_lock = asyncio.Lock()
         self._reapply_task: asyncio.Task[None] | None = None
@@ -101,12 +109,15 @@ class FerroampModbusModeSelect(FerroampModbusEntity, SelectEntity):
         self._attr_icon = "mdi:state-machine"
 
     async def async_added_to_hass(self) -> None:
-        """Track peak shaving changes and the last selected mode."""
+        """Track shared control changes and the last selected mode."""
         await super().async_added_to_hass()
         if self.coordinator.data is not None:
             self._active_option = self._derive_option()
         self.async_on_remove(
-            self._peak_shaving.add_listener(self._handle_peak_shaving_change)
+            self._peak_shaving.add_listener(self._handle_shared_change)
+        )
+        self.async_on_remove(
+            self._grid_setpoint.add_listener(self._handle_shared_change)
         )
         self.async_on_remove(self._cancel_reapply_task)
 
@@ -121,21 +132,27 @@ class FerroampModbusModeSelect(FerroampModbusEntity, SelectEntity):
     # Helpers
     # ------------------------------------------------------------------
 
-    def _factor_power(self, factor: float) -> float:
-        """Return the wattage magnitude for *factor*.
+    def _ref_value(self, ref: ThresholdRef) -> float:
+        """Resolve a threshold reference to a watt value."""
+        if ref == ThresholdRef.ZERO:
+            return 0.0
+        if ref == ThresholdRef.POS_MAX:
+            return min(self._max_power, self._peak_shaving.value)
+        if ref == ThresholdRef.NEG_MIN:
+            return -self._min_power
+        if ref == ThresholdRef.SETPOINT:
+            # Arbitrary user value, constrained to the configured grid limits.
+            return max(
+                -self._min_power,
+                min(self._max_power, self._grid_setpoint.value),
+            )
+        raise ValueError(f"Unknown threshold reference: {ref}")
 
-        ``-1`` uses MIN power; positive factors are capped by the peak shaving
-        target (which defaults to MAX).
-        """
-        if factor < 0:
-            return self._min_power
-        return min(self._max_power, self._peak_shaving.value)
+    def _handle_shared_change(self, _value: float, user_initiated: bool) -> None:
+        """React to a peak shaving target or setpoint change.
 
-    def _handle_peak_shaving_change(self, _value: float, user_initiated: bool) -> None:
-        """React to a peak shaving target change.
-
-        Restored values only update the cap; a user-initiated change re-applies
-        the currently selected mode with the new threshold values.
+        Restored values only update the cap/setpoint; a user-initiated change
+        re-applies the currently selected mode with the new threshold values.
         """
         if self.hass is None:
             return
@@ -150,7 +167,7 @@ class FerroampModbusModeSelect(FerroampModbusEntity, SelectEntity):
         if self._reapply_task is None or self._reapply_task.done():
             self._reapply_task = self.hass.async_create_background_task(
                 self._async_reapply_loop(),
-                name="ferroamp_modbus_peak_shaving_reapply",
+                name="ferroamp_modbus_shared_reapply",
             )
 
     async def _async_reapply_loop(self) -> None:
@@ -162,20 +179,16 @@ class FerroampModbusModeSelect(FerroampModbusEntity, SelectEntity):
                 await self._async_write_option(option)
             except Exception as exc:  # noqa: BLE001
                 _LOGGER.error(
-                    "ferroamp_modbus: failed to re-apply mode %s after peak "
-                    "shaving change: %s",
+                    "ferroamp_modbus: failed to re-apply mode %s after shared "
+                    "control change: %s",
                     option,
                     exc,
                 )
 
     def _mode_thresholds(self, defn: ModeDefinition) -> tuple[float, float]:
         """Return the ``(import, export)`` thresholds for *defn* in watts."""
-        import_value = round(
-            defn.import_factor * self._factor_power(defn.import_factor)
-        )
-        export_value = round(
-            defn.export_factor * self._factor_power(defn.export_factor)
-        )
+        import_value = round(self._ref_value(defn.import_ref))
+        export_value = round(self._ref_value(defn.export_ref))
         return float(import_value), float(export_value)
 
     def _live_thresholds(self) -> tuple[float | None, float | None]:

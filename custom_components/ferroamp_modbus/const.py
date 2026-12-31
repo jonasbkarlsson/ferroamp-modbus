@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import StrEnum
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
 
@@ -88,21 +89,29 @@ class NumberDefinition:
     as_int: bool = False
 
 
+class ThresholdRef(StrEnum):
+    """How one threshold edge of a mode is resolved to watts."""
+
+    ZERO = "zero"  # disabled / unlimited
+    POS_MAX = "+max"  # +min(MAX, peak shaving target)
+    NEG_MIN = "-min"  # -MIN
+    SETPOINT = "setpoint"  # signed Grid Power Setpoint value
+
+
 @dataclass
 class ModeDefinition:
     """Describes an Energy Hub operating mode.
 
-    Thresholds are expressed as multipliers: ``0`` means *disabled / unlimited*
-    for that direction, ``+1`` means the configured maximum grid power (``MAX``)
-    and ``-1`` means minus the configured minimum grid power (``MIN``).  This
-    keeps every mode in the single canonical shape required by the device
-    guardrail (``import_threshold >= export_threshold``).
+    Each threshold edge references a named magnitude source; the select
+    platform resolves the references to watt values.  This keeps every mode in
+    the single canonical shape required by the device guardrail
+    (``import_threshold >= export_threshold``).
     """
 
     key: str
     name: str
-    import_factor: float
-    export_factor: float
+    import_ref: ThresholdRef
+    export_ref: ThresholdRef
 
 
 # ---------------------------------------------------------------------------
@@ -121,45 +130,52 @@ EXPORT_THRESHOLD_APPLY_ADDRESS = 8016
 THRESHOLD_APPLY_DELAY = 6.0  # seconds
 THRESHOLD_TOLERANCE = 1.0  # watts, when matching live thresholds to a mode
 
-# Peak shaving target entity (register-less, restored across restarts)
+# Register-less control entities (restored across restarts)
 PEAK_SHAVING_TARGET_KEY = "peak_shaving_target"
+GRID_POWER_SETPOINT_KEY = "grid_power_setpoint"
 
 MODE_DEFINITIONS: list[ModeDefinition] = [
     ModeDefinition(
         key="self_consumption",
         name="Self-Consumption",
-        import_factor=0,
-        export_factor=0,
+        import_ref=ThresholdRef.ZERO,
+        export_ref=ThresholdRef.ZERO,
     ),
     ModeDefinition(
         key="force_charge",
-        name="Force Charge",
-        import_factor=1,
-        export_factor=1,
+        name="Force Battery Charge",
+        import_ref=ThresholdRef.POS_MAX,
+        export_ref=ThresholdRef.POS_MAX,
     ),
     ModeDefinition(
         key="force_discharge",
-        name="Force Discharge",
-        import_factor=-1,
-        export_factor=-1,
+        name="Force Battery Discharge",
+        import_ref=ThresholdRef.NEG_MIN,
+        export_ref=ThresholdRef.NEG_MIN,
     ),
     ModeDefinition(
         key="standby",
-        name="Standby / Full Freeze",
-        import_factor=1,
-        export_factor=-1,
+        name="Battery Standby / Full Freeze",
+        import_ref=ThresholdRef.POS_MAX,
+        export_ref=ThresholdRef.NEG_MIN,
     ),
     ModeDefinition(
         key="charge_from_solar",
-        name="Charge From Solar Only",
-        import_factor=1,
-        export_factor=0,
+        name="Charge Battery From Solar Only",
+        import_ref=ThresholdRef.POS_MAX,
+        export_ref=ThresholdRef.ZERO,
     ),
     ModeDefinition(
         key="house_on_battery_export_solar",
         name="House On Battery, Export Solar",
-        import_factor=0,
-        export_factor=-1,
+        import_ref=ThresholdRef.ZERO,
+        export_ref=ThresholdRef.NEG_MIN,
+    ),
+    ModeDefinition(
+        key="grid_power_setpoint",
+        name="Grid Power Setpoint",
+        import_ref=ThresholdRef.SETPOINT,
+        export_ref=ThresholdRef.SETPOINT,
     ),
 ]
 
