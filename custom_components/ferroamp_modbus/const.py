@@ -121,6 +121,9 @@ EXPORT_THRESHOLD_APPLY_ADDRESS = 8016
 THRESHOLD_APPLY_DELAY = 6.0  # seconds
 THRESHOLD_TOLERANCE = 1.0  # watts, when matching live thresholds to a mode
 
+# Peak shaving target entity (register-less, restored across restarts)
+PEAK_SHAVING_TARGET_KEY = "peak_shaving_target"
+
 MODE_DEFINITIONS: list[ModeDefinition] = [
     ModeDefinition(
         key="self_consumption",

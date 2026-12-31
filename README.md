@@ -21,7 +21,7 @@ A Home Assistant custom integration for the **Ferroamp Energy Hub** using Modbus
 - **Sensors** — solar power, battery state of charge, grid power, inverter data, energy totals, and more
 - **Binary sensors** — import/export limit active states
 - **Switches** — enable/disable the grid import and export limits with a single toggle
-- **Number controls** — set grid import and export thresholds (W)
+- **Number controls** — set grid import and export thresholds (W) and a peak shaving target (W)
 - **Mode select** — pick one of six Energy Hub operating modes; the integration sets both thresholds for you
 - **Two poll intervals** — fast (5 s) for control registers, standard (30 s) for all others
 - **Config flow** — set up entirely from the Home Assistant UI, no YAML required
@@ -103,12 +103,13 @@ A Home Assistant custom integration for the **Ferroamp Energy Hub** using Modbus
 |--------|------|-------|-------------|
 | Import Threshold | W | Configurable to match house fuse | Set the grid import power limit |
 | Export Threshold | W | Configurable to match house fuse | Set the grid export power limit |
+| Peak Shaving Target | W | `0` – Maximum grid limit (default: Maximum grid limit) | Caps the positive import/export thresholds used by the Mode select |
 
 > **Import/Export Guardrail:** The **Import value must always be equal to or greater than the Export value**. This constraint is enforced in the configuration UI — if you enter an Import value lower than the Export value, the form will show an error and prevent saving. Ensure both thresholds are set consistently when using automations.
 
 ### Mode Select
 
-The **Energy Hub Mode** select exposes the below six modes, where `MAX` is the **Maximum grid limit** configured for the integration (default `12000 W`) and `MIN` is the absolute value of the **Minimum grid limit** (default `12000 W`):
+The **Energy Hub Mode** select exposes the below six modes, where `MAX` is the **Maximum grid limit** configured for the integration (default `12000 W`), capped by the **Peak Shaving Target** (so `MAX` effectively becomes `min(Maximum grid limit, Peak Shaving Target)`), and `MIN` is the absolute value of the **Minimum grid limit** (default `12000 W`):
 
 | Mode | Import threshold | Export threshold | Behaviour |
 |------|------------------|------------------|-----------|
@@ -120,6 +121,8 @@ The **Energy Hub Mode** select exposes the below six modes, where `MAX` is the *
 | House On Battery, Export Solar | `0` | `-MIN` | Import forbidden — battery covers house load; excess solar is exported instead of charging |
 
 Selecting a mode updates **both** the Import Threshold and the Export Threshold.
+
+> The **Peak Shaving Target** only caps *positive* thresholds — negative thresholds (`-MIN`) and the standalone Import/Export Threshold number entities are unaffected. Changing the target while a mode is active immediately re-writes the mode's thresholds using the new limit (it defaults to the Maximum grid limit, i.e. no additional restriction, and is restored across restarts).
 
 > The select's current option is **derived** from the live Import/Export Threshold
 > System Value registers. If the thresholds do not match any of the six modes (for

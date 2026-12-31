@@ -8,9 +8,10 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PORT, Platform
 from homeassistant.core import HomeAssistant
 
-from .const import DOMAIN
+from .const import CONF_MAX_VALUE, DEFAULT_MAX_VALUE, DOMAIN
 from .coordinator import FerroampModbusCoordinator, FerroampModbusFastCoordinator
 from .hub import FerroampModbusHub
+from .peak_shaving import PeakShavingTargetState
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -39,10 +40,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await coordinator.async_config_entry_first_refresh()
     await fast_coordinator.async_config_entry_first_refresh()
 
+    # Default the peak shaving target to the configured maximum grid limit,
+    # i.e. no additional restriction until the user lowers it.
+    peak_shaving = PeakShavingTargetState(
+        abs(float(config.get(CONF_MAX_VALUE, DEFAULT_MAX_VALUE)))
+    )
+
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = {
         "hub": hub,
         "standard": coordinator,
         "fast": fast_coordinator,
+        "peak_shaving": peak_shaving,
     }
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

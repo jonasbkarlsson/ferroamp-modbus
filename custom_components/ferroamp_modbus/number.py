@@ -1,9 +1,15 @@
 """Number platform for Ferroamp Modbus (import/export threshold control)."""
+
 from __future__ import annotations
 
 import logging
 
-from homeassistant.components.number import NumberEntity, NumberMode
+from homeassistant.components.number import (
+    NumberDeviceClass,
+    NumberEntity,
+    NumberMode,
+    RestoreNumber,
+)
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -11,12 +17,15 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .const import (
     CONF_MAX_VALUE,
     CONF_MIN_VALUE,
+    DEFAULT_MAX_VALUE,
     DOMAIN,
     NUMBER_DEFINITIONS,
+    PEAK_SHAVING_TARGET_KEY,
     NumberDefinition,
 )
 from .coordinator import FerroampModbusFastCoordinator
 from .entity import FerroampModbusEntity
+from .peak_shaving import PeakShavingTargetState
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -28,12 +37,19 @@ async def async_setup_entry(
 ) -> None:
     data = hass.data[DOMAIN][entry.entry_id]
     fast_coordinator: FerroampModbusFastCoordinator = data["fast"]
+    peak_shaving: PeakShavingTargetState = data["peak_shaving"]
     config = {**entry.data, **entry.options}
 
-    async_add_entities(
+    entities: list[NumberEntity] = [
         FerroampModbusNumber(fast_coordinator, entry.entry_id, defn, config)
         for defn in NUMBER_DEFINITIONS
+    ]
+    entities.append(
+        FerroampModbusPeakShavingTarget(
+            fast_coordinator, entry.entry_id, peak_shaving, config
+        )
     )
+    async_add_entities(entities)
 
 
 class FerroampModbusNumber(FerroampModbusEntity, NumberEntity):
@@ -109,7 +125,10 @@ class FerroampModbusNumber(FerroampModbusEntity, NumberEntity):
         value = max(self.native_min_value, min(self.native_max_value, value))
         _LOGGER.debug(
             "ferroamp_modbus: writing %s = %s W (addr=%s apply=%s)",
-            self._defn.key, value, self._defn.write_address, self._defn.apply_address,
+            self._defn.key,
+            value,
+            self._defn.write_address,
+            self._defn.apply_address,
         )
         try:
             await self.coordinator.hub.async_write_float32_word_swap(
@@ -122,3 +141,100 @@ class FerroampModbusNumber(FerroampModbusEntity, NumberEntity):
             raise
         _LOGGER.debug("ferroamp_modbus: write OK %s = %s", self._defn.key, value)
         await self.coordinator.async_request_refresh()
+
+
+class FerroampModbusRestoredNumber(FerroampModbusEntity, RestoreNumber):
+    """Base class for register-less number entities restored across restarts.
+
+    The value is not backed by a Modbus register; it is persisted by Home
+    Assistant's restore-state machinery (``RestoreNumber``) and exposed via
+    ``native_value``.  Subclasses supply their range/unit/step/icon in the
+    constructor and react to changes in ``_handle_value_changed``.
+    """
+
+    _attr_mode = NumberMode.BOX
+
+    def __init__(
+        self,
+        coordinator: FerroampModbusFastCoordinator,
+        entry_id: str,
+        key: str,
+        name: str,
+    ) -> None:
+        super().__init__(coordinator, entry_id, key, name)
+
+    def _default_native_value(self) -> float:
+        """Return the value used when nothing has been restored yet."""
+        return self.native_min_value
+
+    def _clamp(self, value: float) -> float:
+        """Clamp *value* to the entity's configured range."""
+        return max(self.native_min_value, min(self.native_max_value, value))
+
+    async def async_added_to_hass(self) -> None:
+        """Restore the last value (or fall back to the default)."""
+        await super().async_added_to_hass()
+        restored: float | None = None
+        if (last_number_data := await self.async_get_last_number_data()) is not None:
+            restored = last_number_data.native_value
+        if (
+            restored is None
+            and (last_state := await self.async_get_last_state()) is not None
+        ):
+            try:
+                restored = float(last_state.state)
+            except (TypeError, ValueError):
+                restored = None
+        value = self._clamp(
+            restored if restored is not None else self._default_native_value()
+        )
+        self._attr_native_value = value
+        # Startup values (restored or defaulted) must never write to the device.
+        self._handle_value_changed(value, restored=True)
+
+    async def async_set_native_value(self, value: float) -> None:
+        """Store a new value and persist it via restored state."""
+        value = self._clamp(float(value))
+        self._attr_native_value = value
+        self.async_write_ha_state()
+        self._handle_value_changed(value, restored=False)
+
+    def _handle_value_changed(self, value: float, *, restored: bool) -> None:
+        """React to a changed (or restored) value."""
+
+
+class FerroampModbusPeakShavingTarget(FerroampModbusRestoredNumber):
+    """Peak shaving target that caps positive mode thresholds.
+
+    Range is ``0 .. abs(CONF_MAX_VALUE)`` and the default is the configured
+    maximum grid limit (i.e. no extra restriction until the user lowers it).
+    The value is shared with the Mode select via ``PeakShavingTargetState``.
+    """
+
+    def __init__(
+        self,
+        coordinator: FerroampModbusFastCoordinator,
+        entry_id: str,
+        peak_shaving: PeakShavingTargetState,
+        config: dict[str, float | str | int],
+    ) -> None:
+        super().__init__(
+            coordinator, entry_id, PEAK_SHAVING_TARGET_KEY, "Peak Shaving Target"
+        )
+        self._peak_shaving = peak_shaving
+        self._attr_icon = "mdi:gauge"
+        self._attr_native_unit_of_measurement = "W"
+        self._attr_device_class = NumberDeviceClass.POWER
+        self._attr_native_min_value = 0.0
+        self._attr_native_max_value = abs(
+            float(config.get(CONF_MAX_VALUE, DEFAULT_MAX_VALUE))
+        )
+        self._attr_native_step = 1.0
+
+    def _default_native_value(self) -> float:
+        """Default to the configured maximum grid limit (no restriction)."""
+        return self.native_max_value
+
+    def _handle_value_changed(self, value: float, *, restored: bool) -> None:
+        """Publish the value; restored values must not write Modbus."""
+        self._peak_shaving.set_value(value, user_initiated=not restored)
