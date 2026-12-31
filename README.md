@@ -124,12 +124,9 @@ The **Energy Hub Mode** select exposes the below modes, where `MAX` is the **Max
 
 Selecting a mode updates **both** the Import Threshold and the Export Threshold.
 
-> The **Peak Shaving Target** only caps *positive* thresholds — negative thresholds (`-MIN`) and the standalone Import/Export Threshold number entities are unaffected. Changing the target while a mode is active immediately re-writes the mode's thresholds using the new limit (it defaults to the Maximum grid limit, i.e. no additional restriction, and is restored across restarts).
+> The **Peak Shaving Target** only caps *positive* thresholds — negative thresholds (`-MIN`) and the standalone Import/Export Threshold number entities are unaffected. Changing the target while a mode is active immediately re-writes the mode's thresholds using the new limit.
 
-> The select's current option is **derived** from the live Import/Export Threshold
-> System Value registers. If the thresholds do not match any of the modes (for
-> example after setting a custom threshold with the number controls), the select
-> shows *unknown* until a mode is selected.
+> The select's current option is **derived** from the live Import/Export Threshold System Value registers. If the thresholds do not match any of the modes (for example after setting a custom threshold with the number controls), the select shows *unknown* until a mode is selected.
 
 The select is named **Mode** under the Ferroamp Energy Hub device
 (`select.ferroamp_energy_hub_mode`). When calling `select.select_option` from an
