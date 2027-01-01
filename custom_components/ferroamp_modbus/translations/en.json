@@ -44,12 +44,12 @@
       "energy_hub_mode": {
         "name": "Mode",
         "state": {
-          "self_consumption": "Self-Consumption",
-          "force_charge": "Force Battery Charge",
-          "force_discharge": "Force Battery Discharge",
-          "standby": "Battery Standby / Full Freeze",
-          "charge_from_solar": "Charge Battery From Solar Only",
-          "house_on_battery_export_solar": "House On Battery, Export Solar",
+          "zero_grid_exchange": "Zero Grid Exchange",
+          "max_import": "Max Import",
+          "max_export": "Max Export",
+          "wide_band": "Wide Band",
+          "avoid_export": "Avoid Export",
+          "avoid_import": "Avoid Import",
           "grid_power_setpoint": "Grid Power Setpoint"
         }
       }

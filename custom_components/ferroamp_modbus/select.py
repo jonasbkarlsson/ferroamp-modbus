@@ -70,7 +70,7 @@ async def async_setup_entry(
 
 
 class FerroampModbusModeSelect(FerroampModbusEntity, SelectEntity):
-    """Select entity exposing the six Energy Hub operating modes.
+    """Select entity exposing the seven Energy Hub operating modes.
 
     The current option is *derived* from the live import/export threshold
     values read by the fast coordinator — there is no dedicated mode register
