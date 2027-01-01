@@ -92,8 +92,8 @@ A Home Assistant custom integration for the **Ferroamp Energy Hub** using Modbus
 
 | Entity | Description |
 |--------|-------------|
-| Limit Import | Allows Energy Hub to reduce power of controlled consumers in order to maintain Import Threshold |
-| Limit Export | Allows Energy Hub to reduce power of controlled producers in order to maintain Export Threshold |
+| Limit Import | Allow Energy Hub to reduce the power of controlled consumers in order to maintain Import Threshold |
+| Limit Export | Allow Energy Hub to reduce the power of controlled producers in order to maintain Export Threshold |
 
 > **Tip:** Use the switches for quick on/off control of the limits. The Number controls above still let you set the exact threshold values independently.
 
@@ -112,19 +112,19 @@ A Home Assistant custom integration for the **Ferroamp Energy Hub** using Modbus
 
 The **Energy Hub Mode** select exposes the below modes, where `MAX` is the **Maximum grid limit** configured for the integration (default `12000 W`), capped by the **Peak Shaving Target** (so `MAX` effectively becomes `min(Maximum grid limit, Peak Shaving Target)`), and `MIN` is the absolute value of the **Minimum grid limit** (default `12000 W`).
 
-Selecting a mode updates **both** Import Threshold and Export Threshold. The power range from Export threshold to Import threshold is a preferred grid-import range that Energy Hub should maintain.
+Selecting a mode updates **both** Import Threshold and Export Threshold. The power range from Export Threshold to Import Threshold is a preferred grid-import range that Energy Hub should maintain.
 
 | Mode | Export threshold | Import threshold | Behaviour |
 |------|------------------|------------------|-----------|
 | Zero Grid Exchange | `0` | `0` | *Aim for 0 W exchange* — preferred range is the single point 0 W: import is "too high" so the battery discharges to cover it, export is "too low" so the battery charges to absorb it. |
-| Grid Power Setpoint | `SETPOINT` | `SETPOINT` | *Hold grid power at the setpoint* — preferred range is the signed **Grid Power Setpoint**: import above the setpoint discharges the battery, below it charges the battery. `SETPOINT = 0` behaves like Zero Grid Exchange. |
+| Grid Power Setpoint | `SETPOINT` | `SETPOINT` | *Hold grid power at the setpoint* — preferred range is the **Grid Power Setpoint**: import above the setpoint discharges the battery, below it charges the battery. `SETPOINT = 0` behaves like Zero Grid Exchange. |
 | Max Import | `MAX` | `MAX` | *Bring power in, charge the battery* — preferred range sits at the maximum allowed import `+MAX`: import below `+MAX` charges the battery from the grid, while import above `+MAX` is corrected by discharging the battery. |
 | Max Export | `-MIN` | `-MIN` | *Push power out, discharge the battery* — preferred range sits at the maximum allowed export `-MIN`: export short of `-MIN` discharges the battery to the grid, while export beyond `-MIN` is corrected by charging the battery. |
-| Wide Band | `-MIN` | `MAX` | *Stay idle until the fuse is threatened* — preferred range is the widest possible band `[-MIN .. +MAX]`: the battery stays idle while grid exchange stays inside it; above `+MAX` it discharges, below `-MIN` it charges. |
-| Avoid Export | `0` | `MAX` | *Keep surplus local, import still allowed* — preferred range is `[0 .. +MAX]`: export falls below the range so the battery charges to absorb it. Import up to `+MAX` sits inside the range and needs no action. |
+| Wide Band | `-MIN` | `MAX` | *Stay idle until the fuse is threatened* — preferred range is the widest possible band `[-MIN .. +MAX]`: the battery stays idle while grid exchange stays inside it; above `+MAX` it discharges, below `-MIN` it charges. Excess solar power is exported. |
+| Avoid Export | `0` | `MAX` | *Keep surplus local, import still allowed* — preferred range is `[0 .. +MAX]`: export falls below the range so the battery charges to absorb it. Import up to `+MAX` sits inside the range and needs no action. Excess solar power charges the battery, unless the battery is full. |
 | Avoid Import | `-MIN` | `0` | *Run on stored/solar power, export still allowed* — preferred range is `[-MIN .. 0]`: import rises above the range so the battery discharges to cover it. Export up to `-MIN` sits inside the range. |
 
-> **Combination with Limit Import and Limit Export.** If the battery is not enough to maintain the selected Import Threshold, an active Limit Import will allow Energy Hub to reduce power of controlled consumers, to further enforce the Import Threshold. If the battery is not enough to maintain the selected Export Threshold, an active Limit Export will allow Energy Hub to reduce power of controlled producers, to further enforce the Export Threshold.
+> **Combination with Limit Import and Limit Export.** If the battery is not enough to maintain the selected Import Threshold, an active Limit Import allows Energy Hub to reduce the power of controlled consumers, to further enforce the Import Threshold. If the battery is not enough to maintain the selected Export Threshold, an active Limit Export allows Energy Hub to reduce the power of controlled producers, to further enforce the Export Threshold.
 
 > **Best effort only.** Every mode describes the *preferred* grid-import range. The
 > achievable range is limited by battery power and by state of charge — a full battery
