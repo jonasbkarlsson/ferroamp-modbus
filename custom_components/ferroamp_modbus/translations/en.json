@@ -44,7 +44,7 @@
       "energy_hub_mode": {
         "name": "Mode",
         "state": {
-          "zero_grid_exchange": "Zero Grid Exchange",
+          "self_consumption": "Self-Consumption",
           "max_import": "Max Import",
           "max_export": "Max Export",
           "wide_band": "Wide Band",

@@ -136,8 +136,8 @@ GRID_POWER_SETPOINT_KEY = "grid_power_setpoint"
 
 MODE_DEFINITIONS: list[ModeDefinition] = [
     ModeDefinition(
-        key="zero_grid_exchange",
-        name="Zero Grid Exchange",
+        key="self_consumption",
+        name="Self-Consumption",
         import_ref=ThresholdRef.ZERO,
         export_ref=ThresholdRef.ZERO,
     ),

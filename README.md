@@ -116,8 +116,8 @@ Selecting a mode updates **both** Import Threshold and Export Threshold. The pow
 
 | Mode | Export threshold | Import threshold | Behaviour |
 |------|------------------|------------------|-----------|
-| Zero Grid Exchange | `0` | `0` | *Aim for 0 W exchange* — preferred range is the single point 0 W: import is "too high" so the battery discharges to cover it, export is "too low" so the battery charges to absorb it. |
-| Grid Power Setpoint | `SETPOINT` | `SETPOINT` | *Hold grid power at the setpoint* — preferred range is the **Grid Power Setpoint**: import above the setpoint discharges the battery, below it charges the battery. `SETPOINT = 0` behaves like Zero Grid Exchange. |
+| Self-Consumption | `0` | `0` | *Aim for 0 W exchange* — preferred range is the single point 0 W: import is "too high" so the battery discharges to cover it, export is "too low" so the battery charges to absorb it. |
+| Grid Power Setpoint | `SETPOINT` | `SETPOINT` | *Hold grid power at the setpoint* — preferred range is the **Grid Power Setpoint**: import above the setpoint discharges the battery, below it charges the battery. `SETPOINT = 0` behaves like Self-Consumption. |
 | Max Import | `MAX` | `MAX` | *Bring power in, charge the battery* — preferred range sits at the maximum allowed import `+MAX`: import below `+MAX` charges the battery from the grid, while import above `+MAX` is corrected by discharging the battery. |
 | Max Export | `-MIN` | `-MIN` | *Push power out, discharge the battery* — preferred range sits at the maximum allowed export `-MIN`: export short of `-MIN` discharges the battery to the grid, while export beyond `-MIN` is corrected by charging the battery. |
 | Wide Band | `-MIN` | `MAX` | *Stay idle until the fuse is threatened* — preferred range is the widest possible band `[-MIN .. +MAX]`: the battery stays idle while grid exchange stays inside it; above `+MAX` it discharges, below `-MIN` it charges. Excess solar power is exported. |
@@ -146,7 +146,7 @@ action: select.select_option
 target:
   entity_id: select.ferroamp_energy_hub_mode
 data:
-  option: max_import  # zero_grid_exchange | grid_power_setpoint | max_import |
+  option: max_import  # self_consumption | grid_power_setpoint | max_import |
                       # max_export | wide_band | avoid_export | avoid_import
 ```
 
