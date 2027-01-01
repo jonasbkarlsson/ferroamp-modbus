@@ -92,8 +92,8 @@ A Home Assistant custom integration for the **Ferroamp Energy Hub** using Modbus
 
 | Entity | Description |
 |--------|-------------|
-| Limit Import | Toggle the grid import limit on or off |
-| Limit Export | Toggle the grid export limit on or off |
+| Limit Import | Allows Energy Hub to reduce power of controlled consumers in order to maintain Import Threshold |
+| Limit Export | Allows Energy Hub to reduce power of controlled producers in order to maintain Export Threshold |
 
 > **Tip:** Use the switches for quick on/off control of the limits. The Number controls above still let you set the exact threshold values independently.
 
