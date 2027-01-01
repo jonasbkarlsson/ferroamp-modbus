@@ -47,7 +47,7 @@
           "self_consumption": "Self-Consumption",
           "max_import": "Max Import",
           "max_export": "Max Export",
-          "wide_band": "Wide Band",
+          "standby": "Standby",
           "avoid_export": "Avoid Export",
           "avoid_import": "Avoid Import",
           "grid_power_setpoint": "Grid Power Setpoint"

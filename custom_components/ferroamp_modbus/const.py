@@ -154,8 +154,8 @@ MODE_DEFINITIONS: list[ModeDefinition] = [
         export_ref=ThresholdRef.NEG_MIN,
     ),
     ModeDefinition(
-        key="wide_band",
-        name="Wide Band",
+        key="standby",
+        name="Standby",
         import_ref=ThresholdRef.POS_MAX,
         export_ref=ThresholdRef.NEG_MIN,
     ),
